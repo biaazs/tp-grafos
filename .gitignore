@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 .env
 token.txt
+data/raw/
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.out
