@@ -1,4 +1,4 @@
-# Trabalho Prático – Teoria de Grafos e Computabilidade (PUC Minas, 2026/2)
+# Trabalho Prático: Teoria de Grafos e Computabilidade (PUC Minas, 2026/2)
 
 **Aluna:** Beatriz Azevedo dos Santos (trabalho individual)  
 **Professor:** Gabriel Fonseca
