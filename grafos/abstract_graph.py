@@ -202,24 +202,33 @@ class AbstractGraph(ABC):
     # ------------------------------------------------------------------
     # Exportação
     # ------------------------------------------------------------------
-    def exportToGEPHI(self, path: str) -> None:
+    def exportToGEPHI(self, path: str, atributos: dict | None = None) -> None:
         """Exporta o grafo em GEXF 1.3 (formato nativo do Gephi), mantendo
-        direção das arestas, peso das arestas, peso e rótulo dos vértices."""
+        direção das arestas, peso das arestas, peso e rótulo dos vértices.
+
+        atributos (opcional, extra): {"nome": [valor por vértice]} para
+        exportar métricas (ex.: PageRank) como colunas dos nós no Gephi."""
+        atributos = atributos or {}
+        for nome, valores in atributos.items():
+            if len(valores) != self._numVertices:
+                raise ValueError(f"Atributo {nome!r} deve ter um valor por vértice")
         linhas = [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<gexf xmlns="http://gexf.net/1.3" version="1.3">',
             '  <graph mode="static" defaultedgetype="directed">',
             '    <attributes class="node">',
             '      <attribute id="0" title="weight" type="double"/>',
-            "    </attributes>",
-            "    <nodes>",
         ]
+        for k, nome in enumerate(atributos, start=1):
+            linhas.append(f'      <attribute id="{k}" title="{escape(nome)}" type="double"/>')
+        linhas += ["    </attributes>", "    <nodes>"]
         for v in range(self._numVertices):
             rotulo = escape(self._vertexLabels[v], {'"': "&quot;"})
             linhas.append(f'      <node id="{v}" label="{rotulo}">')
-            linhas.append(
-                f'        <attvalues><attvalue for="0" value="{self._vertexWeights[v]}"/></attvalues>'
-            )
+            valores = f'<attvalue for="0" value="{self._vertexWeights[v]}"/>'
+            for k, lista in enumerate(atributos.values(), start=1):
+                valores += f'<attvalue for="{k}" value="{float(lista[v])}"/>'
+            linhas.append(f"        <attvalues>{valores}</attvalues>")
             linhas.append("      </node>")
         linhas.append("    </nodes>")
         linhas.append("    <edges>")
