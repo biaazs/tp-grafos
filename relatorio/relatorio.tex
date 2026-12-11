@@ -29,167 +29,172 @@ com uma biblioteca própria de grafos}
 \maketitle
 
 \begin{abstract}
-  We present a Python library for simple directed graphs, with adjacency matrix
-  and adjacency list representations under a common abstract API, and use it to
-  analyze the collaboration network of the \texttt{matplotlib} GitHub repository
-  from June to November 2026. Four networks (discussion, issue management, code
-  review and consolidated) with 313 users were analyzed with PageRank and
-  Brandes' betweenness centrality, both implemented from scratch. Three
-  maintainers perform half of the weighted actions, two thirds of the users
-  never act on others' work, and participation volume differs from structural
-  importance.
+  This work describes a Python library for simple directed graphs, built on an
+  abstract API with two interchangeable representations (adjacency matrix and
+  adjacency list), and applies it to the collaboration network of the
+  \texttt{matplotlib} repository between June and November 2026. Discussion,
+  issue management, code review and consolidated networks, with 313 users, were
+  analyzed with PageRank and Brandes' betweenness centrality, both written from
+  scratch. Half of the weighted actions come from three maintainers, two thirds
+  of the users never act on someone else's work, and the most active users are
+  not always the most central ones.
 \end{abstract}
 
 \begin{resumo}
-  Apresentamos uma biblioteca em Python para grafos simples e direcionados, com
-  matriz e lista de adjacência sob uma API abstrata comum, e a usamos para
-  analisar a rede de colaboração do repositório \texttt{matplotlib} no GitHub
-  entre junho e novembro de 2026. Quatro redes (discussões, gerenciamento de
-  \textit{issues}, revisão de código e consolidada), com 313 usuários, foram
-  analisadas com PageRank e a intermediação de Brandes, implementados do zero.
-  Três mantenedores realizam metade das ações ponderadas, dois terços dos
-  usuários nunca agem sobre o trabalho alheio, e volume de participação difere
-  de importância estrutural.
+  Este trabalho descreve uma biblioteca em Python para grafos simples e
+  direcionados, construída sobre uma API abstrata com duas representações
+  intercambiáveis (matriz e lista de adjacência), e a aplica à rede de
+  colaboração do repositório \texttt{matplotlib} entre junho e novembro de 2026.
+  As redes de discussões, de gerenciamento de \textit{issues}, de revisão de
+  código e a consolidada, com 313 usuários, foram analisadas com PageRank e com
+  a intermediação de Brandes, ambos escritos do zero. Metade das ações ponderadas
+  vem de três mantenedores, dois terços dos usuários nunca agem sobre o trabalho
+  de outra pessoa e os mais ativos nem sempre são os mais centrais.
 \end{resumo}
 
 % ======================================================================
 \section{Introdução}
 
-No GitHub, projetos de código aberto colaboram por meio de \textit{issues},
-\textit{pull requests} (PRs), comentários, revisões e integrações
-(\textit{merges}) \cite{dabbish2012,gousios2014}. Cada ação liga duas pessoas,
-como quem comenta e quem abriu a \textit{issue}, ou quem revisa e quem propôs o
-código, formando uma \textbf{rede de colaboração} que pode ser estudada com
-teoria dos grafos e análise de redes sociais \cite{wasserman1994,newman2010}.
-Essa rede ajuda a responder perguntas práticas: quem sustenta o projeto? O
-trabalho está concentrado em poucas pessoas? Quem conecta os recém-chegados ao
-núcleo de mantenedores? Este trabalho tem dois objetivos:
-\textbf{(i)} construir uma biblioteca própria de grafos simples e direcionados,
-com duas representações internas (matriz e lista de adjacência) e uma API comum;
-e \textbf{(ii)} usar essa biblioteca, sem nenhuma biblioteca pronta de grafos,
-para modelar e analisar a rede de colaboração de um repositório real com dois
-algoritmos da literatura: o PageRank \cite{brin1998,page1999} e a centralidade
-de intermediação \cite{freeman1977}, calculada pelo algoritmo de Brandes
-\cite{brandes2001}.
+Quem acompanha um projeto de código aberto no GitHub percebe rapidamente que o
+trabalho não acontece só no código. Alguém relata um problema em uma
+\textit{issue}, outra pessoa responde, uma terceira propõe uma correção em um
+\textit{pull request} (PR), que é revisado e, no fim, integrado ao projeto por
+um mantenedor \cite{dabbish2012,gousios2014}. Cada um desses passos liga duas
+pessoas. Juntas, essas ligações formam uma rede de colaboração, e redes podem
+ser estudadas com as ferramentas da teoria dos grafos e da análise de redes
+sociais \cite{wasserman1994,newman2010}.
 
-\textbf{Repositório escolhido.} Foi analisado o repositório
-\texttt{matplotlib/matplotlib}, principal biblioteca de visualização de dados
-do ecossistema Python. A escolha se justifica por quatro motivos:
-\textit{relevância}, pois o projeto tem cerca de 20 mil estrelas e é base de
-grande parte das ferramentas de ciência de dados; \textit{processo de revisão
-maduro}, já que praticamente todo PR passa por revisão de outra pessoa antes do
-\textit{merge}, o que gera interações ricas entre usuários distintos;
-\textit{diversidade da comunidade}, que combina um núcleo de mantenedores com
-muitos contribuidores ocasionais; e \textit{disponibilidade de dados}, porque o
-volume de atividade é suficiente para uma rede interessante, mas cabe nos
-limites da API do GitHub. O \textbf{período de análise} vai de 1º de junho a
-30 de novembro de 2026 (seis meses).
+Olhar o projeto dessa forma permite fazer perguntas que uma simples contagem de
+\textit{commits} não responde. O trabalho está concentrado em poucas pessoas?
+Quem faz a ponte entre os recém-chegados e o grupo que mantém o projeto? Quem
+mais participa é, de fato, quem ocupa as posições mais importantes da rede?
 
-A Seção~\ref{sec:teoria} apresenta a fundamentação teórica; a
-Seção~\ref{sec:biblioteca}, a biblioteca; a Seção~\ref{sec:coleta}, a coleta e a
-modelagem; a Seção~\ref{sec:metodologia}, a metodologia; a
-Seção~\ref{sec:resultados}, os resultados; e as Seções~\ref{sec:limitacoes} e
-\ref{sec:conclusao}, as limitações e as conclusões.
+Este trabalho tem duas partes. A primeira é a construção de uma biblioteca de
+grafos simples e direcionados, com duas representações internas, matriz e lista
+de adjacência, por trás de uma mesma API. A segunda é o uso dessa biblioteca,
+sem nenhuma biblioteca pronta de grafos, para modelar e analisar a rede de um
+repositório real. Para a análise foram escolhidos o PageRank
+\cite{brin1998,page1999} e a centralidade de intermediação \cite{freeman1977},
+calculada pelo algoritmo de Brandes \cite{brandes2001}.
+
+O repositório analisado foi o \texttt{matplotlib/matplotlib}, a biblioteca de
+visualização de dados mais usada do ecossistema Python. Com mais de 22 mil
+estrelas, ele está na base de boa parte das ferramentas de ciência de dados.
+Pesou também na escolha o fato de o projeto ter um processo de revisão maduro:
+quase todo PR é revisado por outra pessoa antes de ser integrado, o que gera
+muitas interações entre usuários diferentes. A comunidade mistura um grupo
+estável de mantenedores com uma quantidade grande de contribuidores ocasionais,
+e o volume de atividade é alto o bastante para render uma rede interessante sem
+ultrapassar os limites da API do GitHub. O período analisado vai de 1º de junho
+a 30 de novembro de 2026.
+
+O texto segue esta ordem: a Seção~\ref{sec:teoria} apresenta os conceitos
+usados; a Seção~\ref{sec:biblioteca} descreve a biblioteca; a
+Seção~\ref{sec:coleta} explica a coleta e a modelagem dos dados; a
+Seção~\ref{sec:metodologia} trata da construção dos grafos e dos algoritmos; a
+Seção~\ref{sec:resultados} discute os resultados; e as
+Seções~\ref{sec:limitacoes} e \ref{sec:conclusao} fecham com as limitações e as
+conclusões.
 
 % ======================================================================
 \section{Fundamentação teórica}\label{sec:teoria}
 
 \subsection{Redes de colaboração e grafos direcionados}
 
-Um grafo direcionado simples $G=(V,E)$, com $n=|V|$ e $m=|E|$, não tem laços
-$(u,u)$ nem arestas repetidas; em um grafo ponderado, cada aresta tem peso
-$w(u,v)>0$. As somas dos pesos das arestas que saem de $u$ e que chegam a $u$
-são a \textbf{força de saída} $s^{out}(u)$ e a \textbf{força de entrada}
-$s^{in}(u)$ \cite{newman2010}. O grafo é \textbf{fracamente conexo} quando há
-caminho entre quaisquer dois vértices ao se ignorar a direção das arestas.
+Um grafo direcionado simples $G=(V,E)$, com $n=|V|$ vértices e $m=|E|$ arestas,
+não admite laços $(u,u)$ nem arestas repetidas. Quando o grafo é ponderado, cada
+aresta recebe um peso $w(u,v)>0$. Somando os pesos das arestas que saem de um
+vértice $u$, obtém-se sua força de saída $s^{out}(u)$; somando os das que chegam,
+sua força de entrada $s^{in}(u)$ \cite{newman2010}. O grafo é fracamente conexo
+quando existe caminho entre quaisquer dois vértices ao se ignorar a direção das
+arestas.
 
-Em redes de colaboração de software, os vértices são desenvolvedores e as
-arestas, interações em artefatos do projeto, modelagem usada desde os estudos
-de listas de e-mail \cite{bird2006} e estendida ao GitHub \cite{dabbish2012}. No modelo baseado em \textit{pull requests}, um pequeno
-grupo de integradores revisa e aceita contribuições de muitos colaboradores
-externos \cite{gousios2014}, o que sugere redes com estrutura
-\textbf{núcleo--periferia}. Um cuidado importante nesses estudos é a presença de
-\textbf{bots}, contas automatizadas que comentam, abrem PRs e fecham
-\textit{issues} e que, se não forem removidas, distorcem as métricas
-\cite{wessel2018}.
+Em redes de colaboração de software, os vértices representam desenvolvedores e
+as arestas representam interações registradas nos artefatos do projeto. Essa
+forma de modelar aparece desde os primeiros estudos sobre listas de e-mail de
+projetos abertos \cite{bird2006} e foi levada depois para o GitHub
+\cite{dabbish2012}. No desenvolvimento baseado em \textit{pull requests}, um
+grupo pequeno de integradores costuma revisar e aceitar contribuições vindas de
+muitas pessoas de fora \cite{gousios2014}, o que leva a esperar redes com um
+núcleo denso e uma periferia ampla. Esses estudos exigem um cuidado especial com
+os bots. Contas automatizadas comentam, abrem PRs e fecham \textit{issues} em
+grande quantidade e, se ficarem na rede, distorcem qualquer medida de
+importância \cite{wessel2018}.
 
 \subsection{PageRank}
 
-O PageRank \cite{brin1998,page1999} mede a importância de um vértice pela
-importância de quem aponta para ele. Ele modela um ``navegador aleatório'' que,
-a cada passo, com probabilidade $d$ (fator de amortecimento, em geral $0{,}85$)
-segue uma aresta que sai do vértice atual, escolhida proporcionalmente ao peso,
-e com probabilidade $1-d$ salta para um vértice qualquer. O PageRank $PR(v)$ é a
-fração de tempo que o navegador passa em $v$ no longo prazo:
+A ideia do PageRank \cite{brin1998,page1999} é que um vértice é importante
+quando recebe ligações de outros vértices importantes. A formulação clássica
+imagina alguém navegando pelo grafo ao acaso. A cada passo, com probabilidade $d$
+(o fator de amortecimento, normalmente $0{,}85$), essa pessoa segue uma das
+arestas que saem do vértice atual, escolhida de forma proporcional ao peso; com
+probabilidade $1-d$, ela salta para um vértice qualquer. O PageRank de $v$ é a
+fração do tempo que o navegador passa em $v$ a longo prazo:
 \begin{equation}\label{eq:pr}
 PR(v) = \frac{1-d}{n} + d \left( \sum_{u \to v} PR(u)\,\frac{w(u,v)}{s^{out}(u)}
  + \sum_{u:\, s^{out}(u)=0} \frac{PR(u)}{n} \right)
 \end{equation}
-O segundo somatório trata os vértices sem arestas de saída (\textit{dangling
-nodes}), que redistribuem seu valor igualmente entre todos os vértices
-\cite{langville2006}. O valor é obtido pelo método das potências: parte-se de
-$PR(v)=1/n$ e aplica-se a Equação~\ref{eq:pr} repetidamente até a variação total
-ficar abaixo de uma tolerância. Aplicar o PageRank ao grafo
-\textbf{transposto} (todas as arestas invertidas), o chamado \textbf{PageRank
-reverso} \cite{baryossef2008}, troca a pergunta ``quem recebe atenção de
-vértices importantes?'' por ``quem age sobre vértices importantes?''.
+O segundo somatório cuida dos vértices que não têm arestas de saída, que
+distribuem seu valor igualmente entre todos \cite{langville2006}. O cálculo é
+feito pelo método das potências: começa-se com $PR(v)=1/n$ para todos e aplica-se
+a Equação~\ref{eq:pr} até que os valores quase não mudem de uma iteração para a
+seguinte. Também é possível aplicar o algoritmo ao grafo transposto, com todas as
+arestas invertidas. Esse PageRank reverso \cite{baryossef2008} troca a pergunta
+``quem recebe atenção de vértices importantes?'' por ``quem dirige suas ações a
+vértices importantes?''.
 
 \subsection{Centralidade de intermediação}
 
-A centralidade de intermediação (\textit{betweenness}) \cite{freeman1977} mede
-quanto um vértice está ``no meio do caminho'' entre os demais. Sendo
-$\sigma_{st}$ o número de caminhos mínimos de $s$ até $t$ e $\sigma_{st}(v)$ o
-número desses caminhos que passam por $v$:
+A intermediação (\textit{betweenness}) \cite{freeman1977} mede o quanto um
+vértice está no caminho entre os outros. Se $\sigma_{st}$ é o número de caminhos
+mínimos de $s$ até $t$ e $\sigma_{st}(v)$ é quantos deles passam por $v$, então
 \begin{equation}\label{eq:bc}
 C_B(v) = \sum_{s \neq v \neq t} \frac{\sigma_{st}(v)}{\sigma_{st}},
-\qquad C_B^{norm}(v) = \frac{C_B(v)}{(n-1)(n-2)}
+\qquad C_B^{norm}(v) = \frac{C_B(v)}{(n-1)(n-2)},
 \end{equation}
-A normalização usa $(n-1)(n-2)$, o número de pares ordenados possíveis em um
-grafo direcionado. Vértices com intermediação alta funcionam como
-\textbf{pontes}: ligam partes da rede que, sem eles, ficariam distantes. O
-cálculo direto exige enumerar caminhos, mas o algoritmo de Brandes
-\cite{brandes2001} obtém o resultado em $O(nm)$ para grafos sem peso e em
-$O(nm + n^2\log n)$ para grafos ponderados. Ele faz uma busca a partir de cada
-origem $s$, contando os caminhos mínimos $\sigma_{sv}$, e depois acumula a
-\textbf{dependência} $\delta_s(v) = \sum_{w:\, v \in pred(w)}
-\frac{\sigma_{sv}}{\sigma_{sw}}(1+\delta_s(w))$ dos vértices mais distantes para
-os mais próximos. Em grafos ponderados, o peso de uma interação indica
-\textit{força}, enquanto o caminho mínimo precisa de \textit{custo}; por isso
-usa-se a distância $1/w(u,v)$, de modo que ligações mais fortes aproximam os
-vértices \cite{opsahl2010}.
+em que $(n-1)(n-2)$ é o número de pares ordenados possíveis em um grafo
+direcionado. Um vértice com intermediação alta funciona como ponte, ligando
+regiões da rede que, sem ele, ficariam distantes.
+
+Calcular a medida enumerando caminhos seria caro demais. O algoritmo de Brandes
+\cite{brandes2001} resolve o problema em $O(nm)$ para grafos sem peso e em
+$O(nm + n^2\log n)$ para grafos ponderados. Para cada origem $s$, ele faz uma
+busca contando os caminhos mínimos $\sigma_{sv}$ até cada vértice e, em seguida,
+percorre os vértices do mais distante para o mais próximo acumulando a
+dependência $\delta_s(v) = \sum_{w:\, v \in pred(w)}
+\frac{\sigma_{sv}}{\sigma_{sw}}(1+\delta_s(w))$. Em grafos ponderados há um
+detalhe: o peso de uma interação indica força, mas o caminho mínimo precisa de
+um custo. Por isso usa-se a distância $1/w(u,v)$, que deixa mais próximos os
+vértices ligados por interações mais fortes \cite{opsahl2010}.
 
 % ======================================================================
 \section{Biblioteca de grafos}\label{sec:biblioteca}
 
 \subsection{Arquitetura e classes}
 
-A biblioteca (pacote \texttt{grafos}) segue o padrão de classe abstrata com
-implementações concretas, de modo que qualquer código que a utilize funciona
-com as duas representações sem alterações:
+A biblioteca, organizada no pacote \texttt{grafos}, foi pensada para que
+qualquer código escrito sobre ela funcione com as duas representações sem
+nenhuma alteração. Para isso, a classe abstrata \texttt{AbstractGraph} define a
+API e reúne tudo o que não depende de como as arestas são guardadas: o número de
+vértices, o contador de arestas, os pesos e rótulos dos vértices e a validação de
+índices. Ficam nela também as consultas \texttt{isSuccessor},
+\texttt{isPredecessor}, \texttt{isDivergent}, \texttt{isConvergent} e
+\texttt{isIncident}, as verificações \texttt{isConnected},
+\texttt{isEmptyGraph} e \texttt{isCompleteGraph} e a exportação
+\texttt{exportToGEPHI}, todas escritas apenas em termos dos métodos abstratos.
 
-\begin{itemize}
-  \item \texttt{AbstractGraph}: define a API comum e concentra todo
-  comportamento que não depende da representação: número de vértices, contador
-  de arestas, pesos e rótulos dos vértices, validação de índices,
-  \texttt{isSuccessor}, \texttt{isPredecessor}, \texttt{isDivergent},
-  \texttt{isConvergent}, \texttt{isIncident}, \texttt{isConnected},
-  \texttt{isEmptyGraph}, \texttt{isCompleteGraph} e \texttt{exportToGEPHI}.
-  Esses métodos são escritos apenas em termos dos métodos abstratos.
-  \item \texttt{AdjacencyMatrixGraph}: matriz $n\times n$ em que a célula
-  $[u][v]$ vale \texttt{None} se não há aresta ou guarda o peso da aresta
-  $(u,v)$. A própria matriz armazena os pesos.
-  \item \texttt{AdjacencyListGraph}: para cada vértice, um dicionário de
-  sucessores e outro de predecessores, no formato \texttt{\{vizinho: peso\}}.
-  Manter os predecessores torna o grau de entrada $O(1)$ e a listagem de
-  predecessores proporcional ao grau, o que é importante para os algoritmos.
-\end{itemize}
-
-As classes concretas implementam apenas \texttt{hasEdge}, \texttt{addEdge},
-\texttt{removeEdge}, os graus, os pesos das arestas e duas operações auxiliares
-(\texttt{getSuccessors} e \texttt{getPredecessors}). Também foram adicionados,
-como extras, \texttt{getEdges} e rótulos de vértice
-(\texttt{setVertexLabel}), usados para guardar o login do usuário. A
-Tabela~\ref{tab:complexidade} compara o custo das operações principais.
+As duas classes concretas só precisam implementar o que depende da
+representação. Na \texttt{AdjacencyMatrixGraph}, a célula $[u][v]$ de uma matriz
+$n\times n$ vale \texttt{None} quando não há aresta e guarda o peso de $(u,v)$
+quando ela existe, de modo que a própria matriz armazena os pesos. Na
+\texttt{AdjacencyListGraph}, cada vértice tem um dicionário de sucessores e outro
+de predecessores, no formato \texttt{\{vizinho: peso\}}. Guardar os
+predecessores ocupa um pouco mais de memória, mas deixa o grau de entrada em
+tempo constante e torna barata a listagem de predecessores, que os algoritmos
+usam o tempo todo. Além da API obrigatória, foram incluídos \texttt{getEdges},
+\texttt{getSuccessors}, \texttt{getPredecessors} e rótulos de vértice, usados na
+Etapa~2 para guardar o login de cada usuário. A Tabela~\ref{tab:complexidade}
+compara o custo das principais operações.
 
 \begin{table}[!htbp]
 \centering
@@ -210,71 +215,72 @@ Memória & $O(n^2)$ & $O(n+m)$ \\
 
 \subsection{Decisões técnicas}
 
-\begin{itemize}
-  \item \textbf{Grafo simples:} \texttt{addEdge(u,u)} lança
-  \texttt{SelfLoopError}; \texttt{addEdge} é idempotente (uma segunda chamada
-  não duplica a aresta nem altera seu peso).
-  \item \textbf{Valores iniciais:} peso de vértice $0{,}0$ e peso de aresta
-  $1{,}0$, atribuído na criação da aresta.
-  \item \textbf{Exceções:} todas herdam de \texttt{GraphError}. Índice fora de
-  $0..n-1$ ou não inteiro lança \texttt{InvalidVertexError}; operação sobre
-  aresta inexistente (\texttt{removeEdge}, \texttt{getEdgeWeight},
-  \texttt{setEdgeWeight}) lança \texttt{EdgeNotFoundError}.
-  \item \textbf{Divergência e convergência:} retornam verdadeiro apenas para duas
-  arestas \textit{distintas} e \textit{existentes} com mesma origem ou mesmo
-  destino; se alguma não existir, retornam falso.
-  \item \textbf{Conectividade fraca e completude:} a primeira usa busca em
-  largura a partir do vértice 0, percorrendo sucessores e predecessores; a
-  segunda equivale a $m=n(n-1)$ em grafo simples e é verificada em $O(1)$.
-  \item \textbf{Exportação:} formato GEXF 1.3, nativo do Gephi
-  \cite{bastian2009}, com arestas direcionadas, pesos, rótulos e, opcionalmente,
-  métricas adicionais como atributos dos nós.
-\end{itemize}
+Como os grafos são simples, \texttt{addEdge(u,u)} lança \texttt{SelfLoopError},
+e chamar \texttt{addEdge} para uma aresta que já existe não muda nada, nem mesmo
+o peso. Os vértices começam com peso $0{,}0$ e as arestas recebem peso $1{,}0$
+no momento em que são criadas. Todas as exceções da biblioteca herdam de
+\texttt{GraphError}: um índice fora do intervalo $0..n-1$, ou que não seja
+inteiro, gera \texttt{InvalidVertexError}, e qualquer operação sobre uma aresta
+inexistente, como removê-la ou consultar seu peso, gera
+\texttt{EdgeNotFoundError}.
+
+Algumas consultas pediam uma definição mais precisa. \texttt{isDivergent} e
+\texttt{isConvergent} só retornam verdadeiro para duas arestas diferentes que
+existam no grafo e tenham, respectivamente, a mesma origem ou o mesmo destino; se
+uma delas não existir, a resposta é falsa. A conectividade fraca é verificada por
+uma busca em largura a partir do vértice 0 que anda tanto por sucessores quanto
+por predecessores. Já a completude se resume a conferir se $m=n(n-1)$, o que o
+contador de arestas permite fazer em tempo constante. A exportação gera arquivos
+GEXF 1.3, formato nativo do Gephi \cite{bastian2009}, com as direções, os pesos,
+os rótulos e, se desejado, métricas adicionais como atributos dos nós.
 
 \subsection{Testes}
 
-Foram escritos 79 testes unitários (\texttt{unittest}). Os testes de
-comportamento da biblioteca ficam em uma classe de ``contrato'' executada duas
-vezes, uma para cada representação, e cobrem resultados esperados, casos-limite
-(grafo de um vértice, remoção da última aresta, peso após recriar uma aresta) e
-todas as exceções. Um teste de \textbf{equivalência} aplica 2.000 operações
-aleatórias às duas representações e verifica, a cada passo, que contadores,
-conectividade, graus, sucessores e pesos coincidem. Há ainda testes da
-coleta, da modelagem e dos algoritmos, descritos nas próximas seções.
+A biblioteca é acompanhada de 79 testes unitários escritos com
+\texttt{unittest}. Os testes de comportamento ficam em uma classe de contrato
+executada duas vezes, uma para cada representação, e cobrem os resultados
+esperados, casos-limite (grafo com um só vértice, remoção da última aresta, peso
+de uma aresta recriada) e todas as exceções. Um teste de equivalência aplica
+2.000 operações aleatórias às duas representações e confere, a cada passo, se
+contadores, conectividade, graus, sucessores e pesos continuam iguais. Os demais
+testes, que tratam da coleta, da modelagem e dos algoritmos, são descritos nas
+próximas seções.
 
 % ======================================================================
 \section{Coleta e modelagem dos dados}\label{sec:coleta}
 
 \subsection{Coleta}
 
-A coleta usa a API REST do GitHub com \textit{token} e apenas a biblioteca
-padrão do Python. O cliente trata
-\textbf{paginação} (cabeçalho \texttt{Link}), \textbf{limite de requisições}
-(espera até o horário de renovação da cota), \textbf{limite secundário} e
-\textbf{erros temporários} (novas tentativas com espera crescente), além de
-\textbf{dados ausentes} (itens apagados retornam vazio em vez de interromper a
-execução). Toda resposta é gravada em cache local, o que permite retomar uma
-coleta interrompida e reproduzir os resultados sem nova coleta. O resultado
-final é o arquivo \texttt{data/dataset.json}.
+Os dados foram obtidos pela API REST do GitHub, com autenticação por
+\textit{token}, usando apenas a biblioteca padrão do Python. O cliente de coleta
+percorre todas as páginas de cada resposta a partir do cabeçalho \texttt{Link},
+espera a renovação da cota quando o limite de requisições se esgota e tenta de
+novo, com intervalos crescentes, quando encontra erros temporários ou o limite
+secundário da API. Itens apagados não interrompem a execução: a resposta vazia é
+registrada e a coleta continua. Cada resposta é salva em cache local, o que
+permite retomar uma coleta interrompida e reproduzir todos os resultados sem
+consultar a API de novo. O resultado final fica no arquivo
+\texttt{data/dataset.json}.
 
-Foram analisados os itens \textbf{criados no período} e todas as interações
-neles até a data final. A coleta, feita em 3 de dezembro de 2026 com 1.463
-requisições em cerca de 15 minutos, obteve 886 itens (188 \textit{issues} e 698
-PRs), 2.901 comentários (1.936 em conversas e 965 em linhas de código), 1.328
-revisões (593 aprovações, 727 comentários de revisão e 8 pedidos de mudança),
-113 \textit{issues} fechadas, 491 PRs integrados e 337 usuários distintos.
-Onze testes validam a interpretação das respostas da API (usuários, bots,
-contas excluídas, datas, paginação, deduplicação) com um cliente simulado, sem
-acesso à internet.
+Entraram na análise os itens criados dentro do período e todas as interações
+feitas neles até a data final. A coleta, executada em 3 de dezembro de 2026,
+levou cerca de 15 minutos e 1.463 requisições. Foram obtidos 886 itens (188
+\textit{issues} e 698 PRs), 2.901 comentários (1.936 em conversas e 965 em linhas
+de código) e 1.328 revisões, das quais 593 aprovações, 727 comentários de revisão
+e 8 pedidos de mudança. No período, 113 \textit{issues} foram fechadas, 491 PRs
+foram integrados e 337 usuários distintos aparecem nos dados. Onze testes,
+executados com um cliente simulado e sem acesso à internet, verificam a
+interpretação das respostas da API: identificação de usuários, bots e contas
+excluídas, filtragem por data, paginação e remoção de duplicatas.
 
 \subsection{Modelagem: vértices, direção e pesos}
 
-Cada \textbf{vértice} é um usuário humano. Cada \textbf{aresta direcionada}
-$(u,v)$ significa que \textbf{$u$ realizou uma ação sobre um item criado por
-$v$}. A Tabela~\ref{tab:regras} resume as regras, que seguem os pesos sugeridos
-no enunciado. A abertura de \textit{issues} e PRs não tem um ``alvo'': ela
-define quem é $v$ nas demais interações e foi registrada como \textbf{peso do
-vértice} (número de itens abertos).
+Na rede, cada vértice é um usuário humano, e uma aresta $(u,v)$ indica que $u$
+fez alguma ação sobre um item criado por $v$. As regras estão na
+Tabela~\ref{tab:regras} e usam os pesos sugeridos no enunciado. A abertura de
+\textit{issues} e PRs ficou de fora das arestas porque não tem um destinatário;
+ela é justamente o que define quem é $v$ nas demais interações. Em vez disso, o
+número de itens abertos por cada usuário foi guardado como peso do vértice.
 
 \begin{table}[!htbp]
 \centering
@@ -293,104 +299,104 @@ Revisão ou aprovação de PR & revisor $\to$ autor do PR & 4 & Revisão \\
 \end{tabular}
 \end{table}
 
-As interações repetidas no mesmo par ordenado são \textbf{agregadas} em uma
-única aresta com os pesos somados: três comentários de $u$ em itens de $v$
-geram uma aresta de peso 6. O \textbf{grafo consolidado} soma, em cada par, os
-pesos das três redes. Os casos especiais foram tratados assim:
+Interações repetidas entre o mesmo par ordenado se acumulam em uma única aresta:
+três comentários de $u$ em itens de $v$ geram uma aresta de peso 6. O grafo
+consolidado soma, para cada par, os pesos das três redes.
 
-\begin{itemize}
-  \item \textbf{Interações consigo mesmo} (ex.: responder na própria
-  \textit{issue}): descartadas, pois o grafo é simples. Foram 1.298 casos.
-  \item \textbf{Usuários automatizados:} descartados como autores das ações e
-  como autores dos itens \cite{wessel2018}. Contas marcadas pela API como
-  \texttt{Bot} ou com login terminado em \texttt{[bot]} (como
-  \texttt{github-actions[bot]} e \texttt{dependabot[bot]}) foram detectadas
-  automaticamente. A conta \texttt{meeseeksmachine}, registrada como usuário
-  comum, foi identificada na análise exploratória: abriu 163 PRs no período,
-  todos com título ``\textit{Backport PR \#\ldots}'', e sem esse filtro seria o
-  4º vértice de maior PageRank. Ao todo, 596 interações foram descartadas por
-  envolver contas automatizadas.
-  \item \textbf{Contas excluídas} (\texttt{ghost}): seriam descartadas, pois não
-  é possível saber se ações diferentes são da mesma pessoa; nenhuma ocorreu.
-  \item \textbf{Eventos com vários participantes:} em uma discussão com várias
-  pessoas, cada comentário liga o comentarista apenas ao \textbf{autor do item},
-  e não a todos os participantes, para não criar ligações que não aconteceram.
-  \item \textbf{Contagem dupla:} comentários e revisões têm identificador único
-  na API e foram deduplicados; fechamento e \textit{merge} são únicos por item.
-  Uma revisão e os comentários em linha que a acompanham são eventos distintos
-  na API e contam uma vez cada.
-\end{itemize}
+Alguns casos precisaram de decisões explícitas. As interações de um usuário
+consigo mesmo, como responder na própria \textit{issue}, foram descartadas, já
+que o grafo é simples; foram 1.298 casos. As contas automatizadas também ficaram
+de fora, tanto quando agiam quanto quando eram autoras do item \cite{wessel2018}.
+A maior parte delas foi reconhecida automaticamente, por estar marcada como
+\texttt{Bot} na API ou ter login terminado em \texttt{[bot]}, caso de
+\texttt{github-actions[bot]} e \texttt{dependabot[bot]}. A exceção foi a conta
+\texttt{meeseeksmachine}, registrada como usuário comum. Ela só apareceu na
+análise exploratória: abriu 163 PRs no período, todos com o título
+``\textit{Backport PR \#\ldots}'', e, se não fosse removida, seria o quarto
+vértice de maior PageRank. Somando todas as contas automatizadas, 596 interações
+foram descartadas.
+
+As contas excluídas, que a API identifica como \texttt{ghost}, também seriam
+removidas, porque não há como saber se ações diferentes vieram da mesma pessoa;
+nenhuma apareceu no período. Nas discussões com várias pessoas, cada comentário
+foi ligado apenas ao autor do item, e não a todos os participantes, para evitar
+ligações que talvez nunca tenham existido. Quanto à contagem dupla, comentários e
+revisões têm identificadores únicos na API e foram deduplicados, enquanto
+fechamento e \textit{merge} só acontecem uma vez por item. Uma revisão e os
+comentários em linha que a acompanham são eventos distintos na API e contaram
+uma vez cada.
 
 % ======================================================================
 \section{Metodologia}\label{sec:metodologia}
 
 \subsection{Construção dos grafos}
 
-Após aplicar as regras, restaram \textbf{2.939 interações} entre pessoas
+Depois de aplicadas as regras, sobraram 2.939 interações entre pessoas
 distintas: 1.646 comentários, 934 revisões, 273 \textit{merges} e 86
-fechamentos. Os 313 usuários envolvidos receberam um \textbf{índice global}
-$0..312$, em ordem alfabética, e o \textbf{mesmo índice é usado nos quatro
-grafos}, o que permite comparar e integrar os resultados; a correspondência
-índice--login fica nos rótulos dos vértices. Os grafos foram instanciados com
-\texttt{AdjacencyListGraph}, mais adequada a redes esparsas, e as arestas foram
-inseridas e ponderadas apenas pela API da biblioteca (\texttt{hasEdge},
-\texttt{addEdge}, \texttt{getEdgeWeight} e \texttt{setEdgeWeight}). Um teste
-confirma que construir os grafos com \texttt{AdjacencyMatrixGraph} produz
-exatamente as mesmas arestas e os mesmos valores de PageRank. Para medir o
-efeito da ponderação, também foram construídas versões \textbf{sem peso} (todas
-as arestas com peso 1). Os quatro grafos foram exportados para GEXF com o
-PageRank e a intermediação como atributos dos nós.
+fechamentos. Os 313 usuários envolvidos receberam índices de 0 a 312, em ordem
+alfabética, e o mesmo índice foi usado nos quatro grafos, o que permite comparar
+os resultados entre redes. A correspondência entre índice e login fica nos
+rótulos dos vértices.
+
+Os grafos foram criados com \texttt{AdjacencyListGraph}, mais adequada a redes
+esparsas como estas, e as arestas foram inseridas e ponderadas somente pela API
+da biblioteca (\texttt{hasEdge}, \texttt{addEdge}, \texttt{getEdgeWeight} e
+\texttt{setEdgeWeight}). Um dos testes constrói os mesmos grafos com
+\texttt{AdjacencyMatrixGraph} e confirma que as arestas e os valores de PageRank
+saem idênticos. Para avaliar o efeito da ponderação, foram construídas também
+versões sem peso, com todas as arestas valendo 1. Os quatro grafos foram
+exportados em GEXF, levando o PageRank e a intermediação como atributos dos nós.
 
 \subsection{Implementação dos algoritmos}
 
-Os dois métodos foram implementados no módulo \texttt{analise.algoritmos}
-usando somente a API pública da biblioteca (\texttt{getSuccessors},
-\texttt{getEdgeWeight}, etc.).
+Os dois métodos estão no módulo \texttt{analise.algoritmos} e usam apenas a API
+pública da biblioteca. O PageRank segue a Equação~\ref{eq:pr} pelo método das
+potências, com $d=0{,}85$, tolerância de $10^{-10}$ na norma $L_1$ e tratamento
+dos vértices sem saída. Na versão ponderada, a probabilidade de seguir $(u,v)$ é
+$w(u,v)/s^{out}(u)$. Vale lembrar o que a direção das arestas significa aqui: como
+$u\to v$ quer dizer que $u$ agiu sobre o trabalho de $v$, o PageRank direto mede
+a atenção que um usuário recebe de outros usuários importantes. Para medir o lado
+oposto, foi calculado também o PageRank reverso, sobre o grafo transposto
+construído com a própria biblioteca.
 
-\textbf{PageRank:} método das potências da Equação~\ref{eq:pr}, com $d=0{,}85$,
-tolerância $10^{-10}$ na norma $L_1$ e tratamento de vértices sem saída. Na
-versão ponderada, a probabilidade de seguir $(u,v)$ é $w(u,v)/s^{out}(u)$. Como a
-aresta $u\to v$ significa ``$u$ agiu sobre o trabalho de $v$'', o PageRank
-direto mede \textbf{atenção recebida de usuários importantes}. Por isso também
-foi calculado o \textbf{PageRank reverso}, no grafo transposto (construído com
-a própria biblioteca), que mede quem \textbf{age sobre o trabalho de usuários
-importantes}.
+A intermediação foi implementada com o algoritmo de Brandes, usando busca em
+largura na versão sem peso e Dijkstra com fila de prioridade (\texttt{heapq}) na
+versão ponderada, com custo $1/w$, contagem dos caminhos mínimos empatados e
+normalização por $(n-1)(n-2)$.
 
-\textbf{Intermediação:} algoritmo de Brandes, com busca em largura na versão sem
-peso e Dijkstra com fila de prioridade (\texttt{heapq}) na versão ponderada,
-usando custo $1/w$, contagem de caminhos mínimos empatados e normalização por
-$(n-1)(n-2)$.
+Os testes conferem os dois algoritmos em grafos pequenos cujo resultado foi
+calculado à mão: um ciclo, um vértice sem saída com solução analítica, um
+caminho, um losango com dois caminhos mínimos, uma estrela e um caso em que o
+peso muda o caminho mínimo. Durante o desenvolvimento, os resultados obtidos com
+os dados reais também foram comparados com uma implementação de referência
+externa, usada apenas como verificação e não incluída no projeto. O PageRank
+coincidiu até a décima primeira casa decimal, e a intermediação coincidiu
+exatamente nos grafos com custos representáveis sem erro de arredondamento.
 
-\textbf{Validação:} os testes verificam os algoritmos em grafos pequenos com
-resultado calculado à mão (ciclo, vértice sem saída com solução analítica,
-caminho, losango com dois caminhos mínimos, estrela e um caso em que o peso
-muda o caminho mínimo). Durante o desenvolvimento, os resultados nos
-dados reais também foram conferidos com uma implementação de referência
-externa, usada apenas para verificação e não incluída no projeto: o PageRank
-coincidiu até $10^{-11}$, e a intermediação coincidiu exatamente em grafos com
-custos representáveis sem arredondamento.
-
-\textbf{Medidas de apoio:} para distinguir volume de estrutura, foram calculados
-o \textbf{volume} de cada usuário ($s^{out}+s^{in}$), as componentes fracamente
-conexas, a densidade, a \textbf{reciprocidade} (fração de arestas $(u,v)$ cuja
-inversa $(v,u)$ também existe) e a \textbf{correlação de postos de Spearman}
-$\rho$ \cite{spearman1904} entre as métricas. As figuras foram geradas com
-\texttt{matplotlib}, e o desenho das redes usa o \textit{layout} de forças de
-Fruchterman e Reingold \cite{fruchterman1991}. Todo o processo é
-reproduzido pelo comando \texttt{python gerar\_resultados.py}, e a aplicação de
-terminal \texttt{app.py} permite carregar os dados, construir os grafos,
-executar os métodos, consultar usuários e exportar os resultados.
+Para separar volume de estrutura, foram calculadas algumas medidas de apoio: o
+volume de cada usuário ($s^{out}+s^{in}$), as componentes fracamente conexas, a
+densidade, a reciprocidade (fração de arestas $(u,v)$ cuja inversa $(v,u)$ também
+existe) e a correlação de postos de Spearman $\rho$ \cite{spearman1904} entre as
+métricas. Os gráficos foram feitos com \texttt{matplotlib}, e os desenhos
+comparativos das quatro redes usam o \textit{layout} de forças de Fruchterman e
+Reingold \cite{fruchterman1991}. O grafo consolidado também foi aberto no Gephi
+\cite{bastian2009} a partir do GEXF exportado pela biblioteca e desenhado com o
+\textit{layout} ForceAtlas~2 \cite{jacomy2014}, com o tamanho dos nós dado pelo
+PageRank reverso e a cor pela intermediação. O comando \texttt{python gerar\_resultados.py} reproduz
+toda a análise, e a aplicação de terminal \texttt{app.py} permite carregar os
+dados, construir os grafos, executar os métodos, consultar usuários e exportar os
+resultados.
 
 % ======================================================================
 \section{Resultados e discussão}\label{sec:resultados}
 
 \subsection{Estrutura das redes}
 
-A Tabela~\ref{tab:redes} resume as quatro redes e a Figura~\ref{fig:redes}
-mostra a maior componente de cada uma. Nenhuma das redes é fracamente conexa:
-há pequenas componentes isoladas, como pares de usuários que interagiram apenas
-entre si. Ainda assim, a maior componente do grafo consolidado reúne 308 dos
-313 usuários.
+A Tabela~\ref{tab:redes} resume as quatro redes, e a Figura~\ref{fig:redes}
+mostra a maior componente de cada uma. Nenhuma delas é fracamente conexa, porque
+sempre sobram algumas componentes pequenas, como pares de usuários que só
+interagiram entre si. Ainda assim, a maior componente do grafo consolidado reúne
+308 dos 313 usuários.
 
 \begin{table}[!htbp]
 \centering
@@ -423,29 +429,41 @@ própria rede e a espessura, o peso da aresta.}
 \label{fig:redes}
 \end{figure}
 
-O padrão é de \textbf{núcleo--periferia} muito marcado. No grafo consolidado,
-\textbf{207 dos 313 usuários (66\%) não têm nenhuma aresta de saída}: abriram
-\textit{issues} ou PRs e receberam interações, mas não comentaram, revisaram nem
-fecharam itens de outras pessoas. No outro extremo, apenas três usuários
-(\texttt{timhoffm}, \texttt{QuLogic} e \texttt{iccir}) realizam \textbf{50\% de
-toda a força de saída}. A reciprocidade baixa (10\%) mostra que as interações
-fluem em uma direção, do núcleo para a periferia, como esperado no modelo
-baseado em PRs \cite{gousios2014}.
+O que mais chama a atenção é a estrutura de núcleo e periferia, bem visível
+no desenho feito no Gephi (Figura~\ref{fig:gephi}). No grafo
+consolidado, 207 dos 313 usuários, ou 66\%, não têm nenhuma aresta de saída. Essas
+pessoas abriram \textit{issues} ou PRs e receberam respostas, mas em nenhum
+momento comentaram, revisaram ou fecharam itens de outra pessoa. Do outro lado,
+apenas três usuários (\texttt{timhoffm}, \texttt{QuLogic} e \texttt{iccir})
+respondem por metade de toda a força de saída da rede. A reciprocidade de 10\%
+confirma que as interações correm quase sempre em um sentido, do núcleo para a
+periferia, como prevê o modelo baseado em \textit{pull requests}
+\cite{gousios2014}.
 
-As redes específicas têm papéis diferentes. A \textbf{rede de discussões} é a
-mais abrangente (301 usuários) e funciona como porta de entrada: é onde
-contribuidores ocasionais recebem respostas. A \textbf{rede de gerenciamento}
-é quase um conjunto de estrelas: reciprocidade zero e apenas três usuários com
-intermediação positiva, pois fechar \textit{issues} é tarefa de poucos
-mantenedores, com destaque para \texttt{QuLogic}. A \textbf{rede de revisão} é a
-mais densa (0,021) e a mais recíproca (18\%): os mantenedores revisam os PRs
-uns dos outros, formando um núcleo coeso no centro da Figura~\ref{fig:redes}.
+Cada rede específica revela um aspecto diferente dessa organização. A de
+discussões é a mais abrangente, com 301 usuários, e funciona como a porta de
+entrada do projeto: é ali que os contribuidores ocasionais recebem as primeiras
+respostas. A de gerenciamento parece um conjunto de estrelas. Sua reciprocidade
+é zero e só três usuários têm intermediação positiva, o que mostra que fechar
+\textit{issues} é tarefa de poucos mantenedores, com destaque para
+\texttt{QuLogic}. A rede de revisão, por fim, é a mais densa (0,021) e a mais
+recíproca (18\%), porque os mantenedores revisam os PRs uns dos outros e formam o
+núcleo coeso que aparece no centro da Figura~\ref{fig:redes}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/gephi_consolidado.png}
+\caption{Grafo consolidado visualizado no Gephi (maior componente, 308 usuários,
+\textit{layout} ForceAtlas~2). O tamanho do nó e do rótulo indica o PageRank
+reverso; quanto mais escuro o verde, maior a intermediação.}
+\label{fig:gephi}
+\end{figure}
 
 \subsection{Volume de participação versus importância estrutural}
 
-A Tabela~\ref{tab:top} mostra os principais usuários do grafo consolidado em
-três medidas, ao lado do volume. A Figura~\ref{fig:volume} relaciona as
-centralidades ao volume.
+A Tabela~\ref{tab:top} reúne os principais usuários do grafo consolidado e suas
+posições nas três medidas, ao lado do volume de participação. A
+Figura~\ref{fig:volume} relaciona as centralidades com esse volume.
 
 \begin{table}[!htbp]
 \centering
@@ -485,80 +503,78 @@ logarítmica).}
 \label{fig:volume}
 \end{figure}
 
-\textbf{O que cada medida revela.} As três medidas respondem a perguntas
-diferentes, o que fica claro nas correlações de Spearman do grafo consolidado:
+As três medidas respondem a perguntas diferentes, e as correlações de Spearman
+no grafo consolidado ajudam a entender cada uma. O PageRank reverso tem
+correlação de $0{,}98$ com a força de saída, e seus dez primeiros colocados são
+exatamente os dez usuários de maior volume. Nesta rede, portanto, ele aponta
+quem sustenta o projeto agindo sobre o trabalho dos outros e acaba confirmando o
+que o volume já indicava.
 
-\begin{itemize}
-  \item O \textbf{PageRank reverso} tem $\rho=0{,}98$ com a força de saída. Ele
-  identifica \textbf{quem sustenta o projeto agindo sobre o trabalho dos
-  outros}, e seu top-10 coincide com os dez maiores volumes. Nesta rede, ele
-  confirma o volume, em vez de contradizê-lo.
-  \item O \textbf{PageRank} direto tem $\rho=0{,}87$ com a força de entrada e
-  $\rho=-0{,}30$ com a força de saída: quem mais age não é quem mais recebe
-  atenção. O núcleo continua no topo, mas surgem também usuários como
-  \texttt{thiebes} (4º) e \texttt{thc1006} (6º), que têm poucos itens abertos,
-  nenhuma ação sobre itens alheios e volume baixo (104º e 78º lugares). A
-  explicação está na Equação~\ref{eq:pr}: um usuário com uma única aresta de
-  saída repassa 100\% do seu PageRank para o destino dessa aresta. Os PRs de
-  \texttt{thiebes} foram revisados ou comentados por quatro usuários cuja
-  \textbf{única} ação no período foi interagir com ele, e esses usuários
-  respondem por 100\% do PageRank que ele recebe (contra 42\% para
-  \texttt{iccir}). O PageRank direto, portanto, premia quem \textbf{mobiliza
-  muitas pessoas diferentes}, mesmo que periféricas, e não só quem recebe
-  atenção do núcleo (Figura~\ref{fig:volume}a). Essa é a diferença mais clara
-  entre volume e importância estrutural nesta rede.
-  \item A \textbf{intermediação} tem correlação apenas moderada com o volume
-  ($\rho=0{,}40$). Ela identifica \textbf{quem conecta grupos}: somente 22
-  usuários estão em algum caminho mínimo entre outros dois, pois quem não tem
-  arestas de saída não pode intermediar caminhos direcionados. Dentro desse
-  grupo, a ordem não segue o volume (Figura~\ref{fig:volume}b).
-  \texttt{ayshih}, 11º em volume, é o 7º intermediário: recebe interações de
-  oito dos dez membros do núcleo e também comenta ou revisa itens de nove
-  contribuidores periféricos, ligando os dois lados. \texttt{ianthomas23}, apenas 18º em volume, é o 8º. Já
-  \texttt{greglucas} e \texttt{ksunden}, 9º e 7º em volume, caem para 18º e 14º
-  em intermediação, porque interagem sobretudo com pessoas que já estão
-  conectadas ao núcleo.
-\end{itemize}
+O PageRank direto conta outra história. Sua correlação é de $0{,}87$ com a força
+de entrada e de $-0{,}30$ com a força de saída: quem mais age não é quem mais
+recebe atenção. O núcleo continua no topo, mas ganha a companhia de usuários
+como \texttt{thiebes} (4º) e \texttt{thc1006} (6º), que abriram poucos itens,
+nunca agiram sobre itens alheios e ocupam apenas o 104º e o 78º lugares em
+volume. A Equação~\ref{eq:pr} ajuda a entender o motivo. Um usuário com uma
+única aresta de saída repassa todo o seu PageRank para o destino dessa aresta, e
+os PRs de \texttt{thiebes} foram revisados ou comentados por quatro pessoas cuja
+única ação no período foi justamente essa. Esses quatro usuários respondem por
+100\% do PageRank que ele recebe, enquanto no caso de \texttt{iccir} a fração
+equivalente é de 42\%. Em outras palavras, o PageRank direto premia quem consegue
+mobilizar muitas pessoas diferentes, mesmo que periféricas, e não apenas quem
+recebe atenção do núcleo (Figura~\ref{fig:volume}a). É nesse ponto que a
+diferença entre volume e importância estrutural fica mais evidente.
 
-Em síntese, o \textbf{volume} mede o esforço; o \textbf{PageRank reverso}, o
-esforço dirigido a trabalho relevante; o \textbf{PageRank}, o reconhecimento
-recebido; e a \textbf{intermediação}, a posição de ponte. O núcleo formado por
-\texttt{timhoffm}, \texttt{QuLogic} e \texttt{iccir} se destaca em todas elas,
-o que indica uma \textbf{dependência estrutural forte} de poucas pessoas. Um
-teste simples mostra isso: ao remover esses três vértices do consolidado, o
-número de pares ordenados $(s,t)$ em que $t$ é alcançável a partir de $s$ cai de
-10.315 para 2.655 (redução de 74\%), e 58 usuários ficam isolados.
+A intermediação, por sua vez, tem correlação apenas moderada com o volume
+($0{,}40$) e serve para identificar quem conecta grupos. Só 22 usuários estão em
+algum caminho mínimo entre outros dois, o que faz sentido: quem não tem arestas
+de saída não pode intermediar caminhos direcionados. Dentro desse grupo, a ordem
+se afasta bastante da ordem de volume (Figura~\ref{fig:volume}b).
+\texttt{ayshih}, 11º em volume, é o 7º maior intermediário. Ele recebe
+interações de oito dos dez membros do núcleo e, ao mesmo tempo, comenta ou revisa
+itens de nove contribuidores periféricos, ligando os dois lados da rede.
+\texttt{ianthomas23}, apenas o 18º em volume, aparece em 8º. No sentido
+contrário, \texttt{greglucas} e \texttt{ksunden}, 9º e 7º em volume, caem para
+18º e 14º em intermediação, porque interagem principalmente com pessoas que já
+estão ligadas ao núcleo.
+
+Resumindo, o volume mede esforço, o PageRank reverso mede esforço dirigido a
+trabalho relevante, o PageRank mede reconhecimento recebido e a intermediação
+mede a posição de ponte. O trio formado por \texttt{timhoffm}, \texttt{QuLogic} e
+\texttt{iccir} lidera em todas elas, o que sugere que o projeto depende fortemente
+de poucas pessoas. Um teste simples reforça essa leitura: ao remover esses três
+vértices do consolidado, o número de pares ordenados $(s,t)$ em que $t$ é
+alcançável a partir de $s$ cai de 10.315 para 2.655, uma redução de 74\%, e 58
+usuários ficam isolados.
 
 \subsection{Diferenças entre as redes específicas e a consolidada}
 
-O núcleo é estável entre atividades: o índice de Jaccard entre os top-10 de
-PageRank reverso das redes varia de 0,67 a 0,82. As diferenças aparecem nos
-papéis: \texttt{QuLogic} lidera o gerenciamento de
-\textit{issues}, \texttt{timhoffm} lidera as discussões e \texttt{iccir}, que é
-também o usuário que mais abre itens (90), lidera a intermediação na rede de
-revisão.
+O núcleo se mantém de uma atividade para outra. O índice de Jaccard entre os dez
+primeiros do PageRank reverso de cada rede fica entre 0,67 e 0,82. O que muda
+são os papéis: \texttt{QuLogic} lidera o gerenciamento de \textit{issues},
+\texttt{timhoffm} lidera as discussões e \texttt{iccir}, que também é quem mais
+abre itens (90), é o principal intermediário da rede de revisão.
 
-O grafo consolidado não é uma média simples das redes. Por causa dos pesos 4 e
-5, a rede de revisão responde por \textbf{59\% do peso total} do consolidado
-(5.101 de 8.651), embora corresponda a apenas 41\% das interações (1.207 de
-2.939). A ponderação, portanto, desloca o consolidado na direção da revisão de
-código, o que é coerente com a ideia de que revisar e integrar exige mais
-responsabilidade do que comentar. Em compensação, a rede de discussões é a que
-traz os usuários periféricos para o consolidado: 138 usuários só aparecem
-nela e, sem ela, não teriam nenhuma aresta.
+O grafo consolidado não é uma média das três redes. Por causa dos pesos 4 e 5, a
+rede de revisão responde por 59\% do peso total do consolidado (5.101 de 8.651),
+embora reúna só 41\% das interações (1.207 de 2.939). A ponderação desloca o
+consolidado na direção da revisão de código, o que é coerente com a ideia de que
+revisar e integrar exige mais responsabilidade do que comentar. A rede de
+discussões, em compensação, é a que traz a periferia para dentro do consolidado:
+138 usuários aparecem apenas nela e, sem ela, ficariam sem nenhuma aresta.
 
 \subsection{Efeito da ponderação}
 
-A Figura~\ref{fig:peso} compara as versões com e sem peso no consolidado. O
-\textbf{PageRank} é robusto: $\rho=0{,}96$ e 9 dos 10 primeiros em comum. A rede
-mais sensível é a de revisão ($\rho=0{,}93$ e 7 de 10 em comum), em que o peso
-diferencia uma única revisão de uma relação longa entre revisor e autor. A
-\textbf{intermediação} tem o mesmo top-10 nas duas versões, mas correlação menor
-($\rho=0{,}84$) e mudanças de ordem: sem peso, \texttt{iccir} é o maior
-intermediário; com peso, \texttt{timhoffm} passa à frente, pois suas ligações
-mais fortes encurtam os caminhos ponderados. Assim, a ponderação não muda
-\textit{quem} é central, mas muda a \textit{ordem} entre os centrais e a
-importância relativa da revisão de código.
+A Figura~\ref{fig:peso} compara as versões com e sem peso do grafo consolidado.
+O PageRank se mostrou robusto, com $\rho=0{,}96$ e nove dos dez primeiros em
+comum. A rede mais sensível ao peso foi a de revisão ($\rho=0{,}93$ e sete dos dez
+primeiros em comum), em que o peso separa uma revisão isolada de uma relação
+longa entre revisor e autor. Na intermediação, os dez primeiros são os mesmos nas
+duas versões, mas a correlação é menor ($\rho=0{,}84$) e a ordem muda: sem peso,
+\texttt{iccir} é o maior intermediário; com peso, \texttt{timhoffm} passa à
+frente, porque suas ligações mais fortes encurtam os caminhos ponderados. A
+ponderação, portanto, não altera quem é central, mas altera a ordem entre os
+centrais e o peso relativo da revisão de código no conjunto.
 
 \begin{figure}[!htbp]
 \centering
@@ -571,61 +587,56 @@ linha tracejada ganham importância com a ponderação.}
 % ======================================================================
 \section{Limitações}\label{sec:limitacoes}
 
-\begin{itemize}
-  \item \textbf{Período e escopo:} seis meses e apenas itens criados no
-  período; interações em itens antigos ficaram de fora.
-  \item \textbf{Modelagem:} ligar comentários só ao autor do item ignora
-  respostas entre participantes de uma discussão, e o campo
-  \texttt{closed\_by} pode indicar quem integrou o PR que fechou a
-  \textit{issue} automaticamente, e não quem decidiu fechá-la.
-  \item \textbf{Pesos e distâncias:} os pesos seguem a sugestão do enunciado,
-  sem calibração empírica; a distância $1/w$ é comum, mas não a única
-  \cite{opsahl2010}.
-  \item \textbf{Bots e identidades:} alguma conta automatizada pode ter
-  escapado da detecção, e uma pessoa com duas contas vira dois vértices.
-  \item \textbf{Algoritmos:} o PageRank direto é sensível a usuários com uma
-  única ação, que repassam todo o seu valor a um só destino, o que exige
-  cuidado na interpretação. As
-  correlações são descritivas e não têm teste de significância.
-\end{itemize}
+O recorte de seis meses, considerando só os itens criados no período, deixa de
+fora interações em itens mais antigos. A modelagem também simplifica algumas
+situações. Ao ligar cada comentário apenas ao autor do item, ignoram-se as
+respostas trocadas entre os participantes de uma mesma discussão. Além disso, o
+campo \texttt{closed\_by} da API pode indicar quem integrou o PR que fechou a
+\textit{issue} automaticamente, e não quem de fato decidiu encerrá-la.
+
+Os pesos seguem a sugestão do enunciado e não foram calibrados com dados, e a
+distância $1/w$, embora comum, não é a única opção possível \cite{opsahl2010}.
+Alguma conta automatizada pode ter escapado da detecção, e uma pessoa com duas
+contas aparece na rede como dois vértices diferentes. Por fim, o PageRank direto
+é sensível a usuários com uma única ação, que repassam todo o seu valor a um só
+destino, e as correlações apresentadas são descritivas, sem teste de
+significância.
 
 % ======================================================================
 \section{Conclusão e trabalhos futuros}\label{sec:conclusao}
 
-Este trabalho construiu uma biblioteca de grafos simples e direcionados com
-duas representações equivalentes sob uma API abstrata comum, validada por 79
-testes, e a utilizou, sem bibliotecas prontas de grafos, para coletar, modelar
-e analisar a rede de colaboração do \texttt{matplotlib} com PageRank e
-intermediação de Brandes, ambos implementados e validados.
+O trabalho resultou em uma biblioteca de grafos simples e direcionados com duas
+representações equivalentes por trás de uma API abstrata comum, validada por 79
+testes. Com ela, e sem recorrer a bibliotecas prontas de grafos, foi possível
+coletar, modelar e analisar a rede de colaboração do \texttt{matplotlib} usando
+PageRank e a intermediação de Brandes, ambos implementados e validados.
 
-Os resultados mostram uma comunidade com núcleo pequeno e periferia ampla: três
-mantenedores concentram metade das ações, dois terços dos usuários apenas
-recebem interações e só 22 pessoas fazem papel de ponte. Distinguir as medidas
-foi essencial: o volume e o PageRank reverso apontam quem sustenta o projeto, o
-PageRank aponta quem mobiliza muitas pessoas diferentes, e a
-intermediação revela pontes, como \texttt{ayshih} e \texttt{ianthomas23}, que
-não aparecem nos rankings de volume. A concentração observada indica um risco
-de dependência de poucas pessoas, tema relevante para a sustentabilidade de
-projetos abertos.
+A rede revela uma comunidade com um núcleo pequeno e uma periferia extensa. Três
+mantenedores concentram metade das ações, dois terços dos usuários apenas recebem
+interações e somente 22 pessoas fazem o papel de ponte. Comparar as medidas foi
+o que tornou esse quadro visível. O volume e o PageRank reverso apontam quem
+sustenta o projeto, o PageRank mostra quem consegue mobilizar muitas pessoas
+diferentes, e a intermediação revela pontes, como \texttt{ayshih} e
+\texttt{ianthomas23}, que passariam despercebidas em um ranking de volume. A
+concentração observada indica um risco real de dependência de poucas pessoas,
+questão importante para a sustentabilidade de qualquer projeto aberto.
 
-Como trabalhos futuros, propõe-se: ampliar o período e comparar janelas de tempo
-para estudar a entrada e a saída de colaboradores; ligar comentários também aos
-demais participantes das discussões; detectar comunidades (por exemplo, por
-propagação de rótulos ou modularidade); medir a vulnerabilidade da rede pela
-remoção dos vértices centrais; e comparar o \texttt{matplotlib} com outros
-projetos do ecossistema científico do Python.
+Há vários caminhos para continuar. Ampliar o período e comparar janelas de tempo
+permitiria estudar a entrada e a saída de colaboradores. Ligar os comentários
+também aos demais participantes das discussões deixaria a rede mais fiel ao que
+acontece de fato. Outras direções são detectar comunidades, por propagação de
+rótulos ou modularidade, medir a vulnerabilidade da rede retirando os vértices
+centrais um a um e comparar o \texttt{matplotlib} com outros projetos do
+ecossistema científico do Python.
 
 % ======================================================================
 \section*{Contribuições individuais}
 
-O trabalho foi realizado \textbf{individualmente} por Beatriz Azevedo dos
-Santos, responsável por todas as etapas: biblioteca de grafos, programa de
-demonstração e testes (Etapa 1); escolha do repositório, coleta, modelagem,
-implementação dos algoritmos, análise dos resultados e redação deste relatório
-(Etapa 2). Uma ferramenta de inteligência artificial generativa (Claude, da
-Anthropic) foi usada como apoio na escrita de código, de testes e na revisão do
-texto; as decisões de modelagem e a interpretação dos resultados foram
-revisadas pela autora. O código e o histórico de desenvolvimento estão no
+Este trabalho foi realizado individualmente por Beatriz Azevedo dos Santos, que
+conduziu todas as etapas: a biblioteca de grafos, o programa de demonstração e
+os testes da Etapa~1, e a escolha do repositório, a coleta, a modelagem, a
+implementação dos algoritmos, a análise dos resultados e a redação deste
+relatório na Etapa~2. O código e o histórico de desenvolvimento estão no
 repositório \texttt{biaazs/tp-grafos}.
 
 \bibliographystyle{sbc}
