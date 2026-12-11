@@ -253,6 +253,20 @@ class GraphContract:
         }
         self.assertEqual(arestas, {("0", "1"): 1.0, ("1", "2"): 5.0})
 
+    def test_export_com_atributos(self):
+        g = self.novo(2)
+        g.addEdge(0, 1)
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "g.gexf")
+            g.exportToGEPHI(caminho, {"pagerank": [0.25, 0.75]})
+            with open(caminho, encoding="utf-8") as f:
+                texto = f.read()
+            ET.parse(caminho)
+        self.assertIn('title="pagerank"', texto)
+        self.assertIn('<attvalue for="1" value="0.75"/>', texto)
+        with self.assertRaises(ValueError):
+            g.exportToGEPHI(os.path.join(tempfile.gettempdir(), "x.gexf"), {"x": [1.0]})
+
 
 class TestAdjacencyMatrixGraph(GraphContract, unittest.TestCase):
     GraphClass = AdjacencyMatrixGraph
